@@ -1,0 +1,929 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FFFCF5">
+<title>RepLog</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;600&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
+<style>
+:root{
+  --bg:#FFFCF5; --surface:#FFFFFF; --ink:#1F1A17; --ink-2:#6B5F55; --line:#EFE6D4;
+  --primary:#D2380F; --primary-press:#B02E0B; --primary-soft:#FFEFC2; --primary-ink:#7A4300;
+  --sun:#FFC93C; --violet:#5B3FD6;
+  --up-bg:#DDF5EE; --up-ink:#0B6157; --down-bg:#F3EEE8; --down-ink:#B42318;
+  --radius:18px; --shadow:0 1px 2px rgba(60,30,10,.06),0 6px 20px rgba(60,30,10,.07);
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:'IBM Plex Sans','IBM Plex Sans Arabic',system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:16px;line-height:1.45;-webkit-font-smoothing:antialiased}
+h1,h2,h3,.display{font-family:'Bricolage Grotesque','IBM Plex Sans',sans-serif;letter-spacing:-.01em;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--violet);outline-offset:2px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.hidden{display:none!important}
+
+/* buttons */
+.btn{min-height:44px;padding:10px 18px;border-radius:999px;border:0;cursor:pointer;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:transform .12s,background .15s}
+.btn:active{transform:scale(.97)}
+.btn-primary{background:var(--primary);color:#fff}
+.btn-primary:hover{background:var(--primary-press)}
+.btn-soft{background:var(--primary-soft);color:var(--primary-ink)}
+.btn-ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+.btn-ghost:hover{background:#fff}
+.btn-block{width:100%}
+.icon-btn{width:44px;height:44px;border-radius:50%;border:0;background:transparent;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;color:var(--ink-2)}
+.icon-btn:hover{background:var(--primary-soft);color:var(--primary-ink)}
+.icon-btn svg{width:22px;height:22px}
+
+/* layout */
+.shell{max-width:640px;margin:0 auto;padding:0 16px calc(96px + env(safe-area-inset-bottom))}
+header.top{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px 0 6px;position:sticky;top:0;background:var(--bg);z-index:5}
+.brand{display:flex;align-items:center;gap:10px}
+.logo{width:36px;height:36px;border-radius:11px;background:var(--primary);display:grid;place-items:center;color:#fff;box-shadow:inset 0 -3px 0 rgba(0,0,0,.15)}
+.brand h1{font-size:1.45rem;font-weight:800}
+.top-right{display:flex;align-items:center;gap:4px}
+.sync-status{font-size:.78rem;color:var(--ink-2);padding:4px 10px;border-radius:999px;background:#fff;border:1px solid var(--line);white-space:nowrap}
+.sync-error{color:var(--down-ink);background:var(--down-bg);border-color:transparent;white-space:normal}
+
+/* week strip */
+.week{background:var(--surface);border-radius:var(--radius);box-shadow:var(--shadow);padding:12px 8px;margin-top:8px}
+.week-head{display:flex;align-items:center;justify-content:space-between;padding:0 4px 6px}
+.week-head h2{font-size:1.15rem}
+.week-days{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.day{border:0;background:transparent;border-radius:14px;padding:8px 0 10px;min-height:64px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;color:var(--ink)}
+.day .dw{font-size:.72rem;color:var(--ink-2);font-weight:600;text-transform:uppercase}
+.day .dn{font-weight:700;font-size:1.05rem}
+.day .dot{width:7px;height:7px;border-radius:50%;background:transparent;margin-top:2px}
+.day.trained .dot{background:var(--primary)}
+.day.today .dn{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}
+.day[aria-pressed="true"]{background:var(--primary);color:#fff}
+.day[aria-pressed="true"] .dw{color:#fff}
+.day[aria-pressed="true"].trained .dot{background:#fff}
+.day:hover:not([aria-pressed="true"]){background:var(--primary-soft)}
+.date-pick{display:flex;align-items:center;gap:8px;font-size:.85rem;color:var(--ink-2)}
+.date-pick input{border:1.5px solid var(--line);border-radius:10px;padding:6px 8px;min-height:40px;background:#fff}
+
+/* summary */
+.summary{display:flex;gap:10px;margin:14px 0 6px;flex-wrap:wrap}
+.pill{background:var(--sun);color:var(--ink);border-radius:999px;padding:6px 14px;font-weight:600;font-size:.9rem}
+.pill.alt{background:#fff;border:1px solid var(--line)}
+
+/* exercise cards */
+.cards{display:flex;flex-direction:column;gap:12px;margin:12px 0}
+.card{background:var(--surface);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px 12px 14px 18px;position:relative;overflow:hidden}
+.card::before{content:"";position:absolute;inset:0 auto 0 0;width:6px;background:var(--accent,var(--primary))}
+.card-row{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.card h3{font-size:1.12rem;font-weight:700}
+.sets{font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:1.7rem;margin:4px 0 6px;line-height:1.1;word-break:break-word}
+.meta{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:.86rem;color:var(--ink-2)}
+.badge{border-radius:999px;padding:3px 10px;font-weight:700;font-size:.8rem;display:inline-flex;gap:4px;align-items:center}
+.badge.up{background:var(--up-bg);color:var(--up-ink)}
+.badge.down{background:var(--down-bg);color:var(--down-ink)}
+.badge.same{background:#F3ECE4;color:var(--ink-2)}
+.badge.pr{background:var(--sun);color:var(--ink)}
+.card-actions{display:flex;margin:-6px -4px 0 0}
+.fam-tag{display:inline-flex;align-items:center;gap:6px;font-size:.76rem;font-weight:700;color:var(--ink-2);text-transform:uppercase;letter-spacing:.04em}
+.fam-tag::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--fc)}
+.fam-strip{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:14px 0 4px}
+.fam{background:#fff;border:0;border-top:4px solid var(--fc);border-radius:14px;box-shadow:var(--shadow);padding:8px 8px 10px;text-align:start;cursor:pointer;min-height:44px;display:flex;flex-direction:column;gap:1px}
+.fam:hover{background:#FFFDF5}
+.fam .fn{font-size:.8rem;font-weight:700}
+.fam .fd{font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:1.25rem;line-height:1.15}
+.fam .fr{font-size:.72rem;color:var(--ink-2);font-weight:600}
+.fam.stale{background:#FFF4D1}
+.fam.stale .fr{color:#6A4A00}
+.fam:disabled{cursor:default;opacity:.75}
+
+.empty{text-align:center;padding:28px 18px;background:var(--surface);border-radius:var(--radius);box-shadow:var(--shadow);margin:12px 0}
+.empty .big{font-size:2.4rem}
+.empty h2{font-size:1.25rem;margin:6px 0}
+.empty p{color:var(--ink-2);margin:0 0 14px}
+
+.section-title{font-size:1rem;font-weight:700;margin:22px 0 10px;color:var(--ink)}
+.repeat-list{display:flex;flex-direction:column;gap:8px}
+.repeat{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;text-align:start;background:#fff;border:1.5px dashed #E6D9B8;border-radius:14px;padding:12px 14px;cursor:pointer;min-height:56px}
+.repeat:hover{border-color:var(--primary);background:#FFFDF5}
+.repeat strong{display:block}
+.repeat span{color:var(--ink-2);font-size:.85rem}
+.repeat .go{color:var(--primary-ink);font-weight:700;white-space:nowrap}
+
+.add-bar{position:sticky;bottom:calc(84px + env(safe-area-inset-bottom));display:flex;justify-content:center;margin-top:16px;pointer-events:none}
+.add-bar .btn{pointer-events:auto;box-shadow:0 8px 24px rgba(210,56,15,.35);padding:14px 26px;font-size:1.05rem}
+
+/* bottom nav */
+nav.tabs{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);display:flex;justify-content:center;padding:6px 8px calc(6px + env(safe-area-inset-bottom));z-index:10}
+nav.tabs .inner{display:flex;max-width:640px;width:100%;justify-content:space-around}
+.tab{border:0;background:transparent;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:.78rem;font-weight:600;color:var(--ink-2);min-width:76px;min-height:52px;padding:6px 10px;border-radius:14px;cursor:pointer}
+.tab svg{width:24px;height:24px}
+.tab[aria-current="page"]{color:var(--primary-ink);background:var(--primary-soft)}
+
+/* history */
+.search{width:100%;min-height:48px;border:1.5px solid var(--line);border-radius:14px;padding:10px 14px;background:#fff;margin:10px 0 4px}
+.hist{background:var(--surface);border-radius:var(--radius);box-shadow:var(--shadow);padding:14px 16px;margin:12px 0}
+.hist-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
+.hist-head h3{font-size:1.05rem}
+.hist ul{list-style:none;margin:0;padding:0}
+.hist li{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid #F4EEE2}
+.hist li:first-child{border-top:0}
+.hist li .n{font-weight:500}
+.hist li .s{font-weight:700;white-space:nowrap;color:var(--primary-ink)}
+mark{background:var(--sun);color:inherit;border-radius:3px}
+
+/* progress */
+.field{display:flex;flex-direction:column;gap:6px;margin:10px 0}
+.field label{font-weight:600;font-size:.9rem}
+.field input,.field select,.field textarea{min-height:48px;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff;width:100%}
+.field textarea{min-height:180px;font-family:ui-monospace,Menlo,monospace;font-size:.88rem}
+.tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:12px 0}
+@media(min-width:520px){.tiles{grid-template-columns:repeat(4,1fr)}}
+.tile{background:#fff;border-radius:16px;padding:12px 14px;box-shadow:var(--shadow)}
+.tile .k{font-size:.78rem;color:var(--ink-2);font-weight:600}
+.tile .v{font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:1.6rem;line-height:1.1}
+.tile .v small{font-size:.9rem;font-weight:700;color:var(--ink-2)}
+.chart-card{background:#fff;border-radius:var(--radius);box-shadow:var(--shadow);padding:14px 12px 8px;position:relative}
+.chart-card h3{font-size:1rem;padding:0 4px}
+.chart-card p.sub{margin:2px 4px 6px;color:var(--ink-2);font-size:.85rem}
+#chart svg{display:block;width:100%;height:auto;touch-action:pan-y}
+.tooltip{position:absolute;pointer-events:none;background:var(--ink);color:#fff;border-radius:10px;padding:6px 10px;font-size:.82rem;white-space:nowrap;transform:translate(-50%,-100%);margin-top:-12px}
+.tooltip b{display:block}
+table.data{width:100%;border-collapse:collapse;background:#fff;border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow);margin:12px 0}
+table.data th,table.data td{text-align:start;padding:10px 14px;border-top:1px solid #F4EEE2;font-size:.92rem}
+table.data th{background:#FFF6DC;font-size:.8rem;color:var(--ink-2);border-top:0}
+table.data td.num{font-weight:700}
+
+/* dialogs */
+dialog{border:0;border-radius:24px;padding:0;width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 24px);background:var(--bg);color:var(--ink);box-shadow:0 30px 80px rgba(40,20,5,.35)}
+dialog::backdrop{background:rgba(40,25,15,.45)}
+.dlg-head{display:flex;align-items:center;justify-content:space-between;padding:14px 12px 4px 20px}
+.dlg-head h2{font-size:1.3rem}
+.dlg-body{padding:4px 20px 20px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 4px}
+.chip{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:8px 14px;min-height:40px;cursor:pointer;font-size:.9rem;font-weight:500}
+.chip:hover{border-color:var(--primary)}
+.chip.lib{border-style:dashed;color:var(--ink-2)}
+.chip[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.chip .cdot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--fc);margin-inline-end:6px}
+.chips.filters{margin-top:4px}
+.last-box{background:var(--primary-soft);color:var(--primary-ink);border-radius:14px;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px;margin:8px 0}
+.builder{background:#fff;border-radius:18px;padding:14px;margin:12px 0;box-shadow:var(--shadow)}
+.builder-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.stepper{display:flex;align-items:center;gap:6px}
+.stepper button{width:48px;height:48px;border-radius:50%;border:0;background:var(--primary-soft);color:var(--primary-ink);font-size:1.5rem;font-weight:700;cursor:pointer}
+.stepper output{min-width:56px;text-align:center;font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:2rem}
+.seg{display:inline-flex;background:#F3ECE4;border-radius:999px;padding:3px}
+.seg button{border:0;background:transparent;border-radius:999px;padding:8px 14px;min-height:40px;font-weight:600;cursor:pointer;color:var(--ink-2)}
+.seg button[aria-pressed="true"]{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.set-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;min-height:8px}
+.set-chip{display:inline-flex;align-items:center;gap:2px;background:var(--sun);border-radius:999px;padding:2px 2px 2px 12px;font-weight:700}
+.set-chip button{width:36px;height:36px;border:0;border-radius:50%;background:transparent;cursor:pointer;font-size:1rem}
+.set-chip button:hover{background:rgba(0,0,0,.08)}
+.hint{font-size:.82rem;color:var(--ink-2);margin:4px 0 0}
+.dlg-foot{display:flex;gap:10px;justify-content:flex-end;padding-top:8px}
+.menu-list{display:flex;flex-direction:column;gap:8px}
+.preview{background:#fff;border-radius:14px;padding:10px 14px;max-height:220px;overflow:auto;font-size:.88rem;box-shadow:var(--shadow)}
+.preview div{padding:3px 0}
+.err{color:var(--down-ink);background:var(--down-bg);border-radius:10px;padding:8px 12px;font-size:.9rem}
+
+/* login */
+.login{min-height:100dvh;display:grid;place-items:center;padding:24px 16px;background:
+  radial-gradient(circle at 15% 10%,#FFE7A3 0,transparent 40%),
+  radial-gradient(circle at 90% 85%,#FFF3CC 0,transparent 42%),var(--bg)}
+.login-card{background:#fff;border-radius:28px;box-shadow:var(--shadow);padding:28px 22px;width:min(420px,100%)}
+.login-card .logo{width:56px;height:56px;border-radius:17px;margin-bottom:12px}
+.login-card h1{font-size:2rem;font-weight:800}
+.login-card p.tag{color:var(--ink-2);margin:4px 0 18px}
+.or{display:flex;align-items:center;gap:10px;color:var(--ink-2);font-size:.85rem;margin:14px 0}
+.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
+.login-card form .btn{margin-top:4px}
+.warn{background:#FFF4D1;color:#6A4A00;border-radius:12px;padding:10px 12px;font-size:.88rem;margin-bottom:14px}
+
+.toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:999px;font-weight:500;font-size:.92rem;z-index:50;box-shadow:0 10px 30px rgba(0,0,0,.25);max-width:calc(100vw - 32px);text-align:center}
+@keyframes pop{from{transform:translateY(8px);opacity:0}to{transform:none;opacity:1}}
+.card,.hist{animation:pop .25s ease-out both}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+
+<!-- ============ LOGIN ============ -->
+<section id="login" class="login hidden" aria-labelledby="login-title">
+  <div class="login-card">
+    <div class="logo" aria-hidden="true"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 7v10M3 9v6M18 7v10M21 9v6M6 12h12"/></svg></div>
+    <h1 id="login-title">RepLog</h1>
+    <p class="tag">Your training notes, minus the typing.</p>
+    <div id="cfg-warn" class="warn hidden" role="note">Firebase isn’t configured yet. You can use RepLog on this device only until you paste your Firebase config into the file.</div>
+    <div id="cloud-login">
+      <button class="btn btn-ghost btn-block" id="google-btn" type="button">
+        <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
+        Continue with Google
+      </button>
+      <div class="or">or</div>
+      <form id="email-form" novalidate>
+        <div class="field"><label for="email">Email</label><input id="email" type="email" autocomplete="email" required></div>
+        <div class="field"><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required minlength="6"></div>
+        <button class="btn btn-primary btn-block" type="submit">Sign in</button>
+        <button class="btn btn-ghost btn-block" type="button" id="signup-btn" style="margin-top:8px">Create account</button>
+      </form>
+    </div>
+    <button class="btn btn-primary btn-block hidden" id="local-btn" type="button">Start on this device</button>
+    <p id="login-msg" class="err hidden" role="alert" style="margin-top:12px"></p>
+  </div>
+</section>
+
+<!-- ============ APP ============ -->
+<div id="app" class="hidden">
+<div class="shell">
+  <header class="top">
+    <div class="brand">
+      <div class="logo" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 7v10M3 9v6M18 7v10M21 9v6M6 12h12"/></svg></div>
+      <h1>RepLog</h1>
+    </div>
+    <div class="top-right">
+      <span id="sync-status" class="sync-status" aria-live="polite"></span>
+      <button class="icon-btn" id="menu-btn" type="button" aria-label="Menu: import, export, sign out"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    </div>
+  </header>
+
+  <main>
+    <!-- LOG -->
+    <section id="view-log" aria-labelledby="log-title">
+      <div class="week">
+        <div class="week-head">
+          <button class="icon-btn" id="wk-prev" type="button" aria-label="Previous week"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
+          <h2 id="log-title" aria-live="polite"></h2>
+          <button class="icon-btn" id="wk-next" type="button" aria-label="Next week"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>
+        </div>
+        <div class="week-days" id="week-days" role="group" aria-label="Choose a day"></div>
+        <div class="date-pick" style="justify-content:center;margin-top:8px">
+          <label for="date-input">Jump to date</label><input type="date" id="date-input">
+          <button class="btn btn-soft" id="today-btn" type="button" style="min-height:40px;padding:6px 14px">Today</button>
+        </div>
+      </div>
+      <div class="summary" id="summary"></div>
+      <h3 class="section-title" id="fam-title" style="margin-bottom:0">Since last session <span class="hint" style="font-weight:500">· tap to repeat it</span></h3>
+      <div class="fam-strip" id="fam-strip" aria-labelledby="fam-title"></div>
+      <div class="cards" id="cards"></div>
+      <div id="repeat-wrap"></div>
+      <div class="add-bar"><button class="btn btn-primary" id="add-btn" type="button"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add exercise</button></div>
+    </section>
+
+    <!-- HISTORY -->
+    <section id="view-history" class="hidden" aria-labelledby="hist-title">
+      <h2 id="hist-title" style="font-size:1.6rem;margin-top:10px">History</h2>
+      <label for="hist-search" class="sr-only">Filter by exercise</label>
+      <input id="hist-search" class="search" type="search" placeholder="Filter by exercise… e.g. chin ups" dir="auto">
+      <div class="chips filters" id="hist-fam" role="group" aria-label="Filter by family"></div>
+      <div id="hist-list"></div>
+    </section>
+
+    <!-- PROGRESS -->
+    <section id="view-progress" class="hidden" aria-labelledby="prog-title">
+      <h2 id="prog-title" style="font-size:1.6rem;margin-top:10px">Progress</h2>
+      <div class="field"><label for="ex-select">Exercise</label><select id="ex-select" dir="auto"></select></div>
+      <div id="prog-body"></div>
+    </section>
+  </main>
+</div>
+
+<nav class="tabs" aria-label="Sections"><div class="inner">
+  <button class="tab" data-view="log" aria-current="page" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Log</button>
+  <button class="tab" data-view="history" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>History</button>
+  <button class="tab" data-view="progress" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19h16M6 15l4-5 3 3 5-7"/></svg>Progress</button>
+</div></nav>
+</div>
+
+<!-- ============ EXERCISE DIALOG ============ -->
+<dialog id="ex-dlg" aria-labelledby="ex-dlg-title">
+  <form method="dialog" id="ex-form">
+    <div class="dlg-head"><h2 id="ex-dlg-title">Add exercise</h2>
+      <button class="icon-btn" value="cancel" formnovalidate aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="dlg-body">
+      <div class="field"><label for="ex-name">Exercise</label><input id="ex-name" list="ex-names" autocomplete="off" dir="auto" placeholder="e.g. Weighted chin ups"><datalist id="ex-names"></datalist></div>
+      <div class="chips filters" id="fam-filter" role="group" aria-label="Browse exercises by family"></div>
+      <div class="chips" id="name-chips" aria-label="Exercise suggestions"></div>
+      <p class="hint" id="lib-hint"></p>
+      <div id="last-box"></div>
+      <div class="builder">
+        <div class="builder-row">
+          <div class="stepper" role="group" aria-label="Reps for next set">
+            <button type="button" id="st-minus" aria-label="Decrease">−</button>
+            <output id="st-val" aria-live="polite">8</output>
+            <button type="button" id="st-plus" aria-label="Increase">+</button>
+          </div>
+          <div class="seg" role="group" aria-label="Unit">
+            <button type="button" data-unit="reps" aria-pressed="true">reps</button>
+            <button type="button" data-unit="sec" aria-pressed="false">sec</button>
+          </div>
+        </div>
+        <button type="button" class="btn btn-soft btn-block" id="add-set" style="margin-top:12px">+ Add set</button>
+        <div class="set-chips" id="set-chips" aria-label="Sets so far"></div>
+      </div>
+      <div class="field"><label for="ex-sets">Sets (same style as your notes)</label>
+        <input id="ex-sets" autocomplete="off" dir="auto" placeholder="3x6   ·   1x8 + 2x9   ·   3x20sec">
+        <p class="hint">Type freely or use the buttons above. Anything like “Left 2x12 right 2x6” is kept as written.</p></div>
+      <div class="field" style="margin-top:4px"><span style="font-weight:600;font-size:.9rem" id="fam-pick-lbl">Family</span><div class="chips" id="fam-pick" role="group" aria-labelledby="fam-pick-lbl"></div></div>
+      <p id="ex-err" class="err hidden" role="alert"></p>
+      <div class="dlg-foot">
+        <button class="btn btn-ghost" value="cancel" formnovalidate>Cancel</button>
+        <button class="btn btn-primary" id="ex-save" value="save">Save</button>
+      </div>
+    </div>
+  </form>
+</dialog>
+
+<!-- ============ MENU DIALOG ============ -->
+<dialog id="menu-dlg" aria-labelledby="menu-title">
+  <div class="dlg-head"><h2 id="menu-title">Menu</h2>
+    <button class="icon-btn" type="button" data-close aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="dlg-body">
+    <p id="who" class="hint" style="margin:0 0 12px"></p>
+    <div class="menu-list">
+      <button class="btn btn-soft btn-block" type="button" id="open-import">Import from Notes</button>
+      <button class="btn btn-ghost btn-block" type="button" id="open-export">Export as Notes text</button>
+      <button class="btn btn-ghost btn-block" type="button" id="signout-btn">Sign out</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- ============ IMPORT DIALOG ============ -->
+<dialog id="import-dlg" aria-labelledby="import-title">
+  <div class="dlg-head"><h2 id="import-title">Import from Notes</h2>
+    <button class="icon-btn" type="button" data-close aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="dlg-body">
+    <div class="field"><label for="imp-text">Paste your note</label><textarea id="imp-text" dir="auto" placeholder="21/9/2026&#10;Weighted chin ups&#10;3x5"></textarea></div>
+    <div class="field"><label for="imp-first">Date for entries above the first date line</label><input type="date" id="imp-first"></div>
+    <p class="hint">Dates like 6/9 without a year use the year of the nearest full date (or this year).</p>
+    <h3 class="section-title" id="imp-prev-title">Preview</h3>
+    <div class="preview" id="imp-preview" aria-labelledby="imp-prev-title"><div class="hint">Paste text to see what will be imported.</div></div>
+    <div class="dlg-foot"><button class="btn btn-ghost" type="button" data-close>Cancel</button><button class="btn btn-primary" type="button" id="imp-go" disabled>Import</button></div>
+  </div>
+</dialog>
+
+<!-- ============ EXPORT DIALOG ============ -->
+<dialog id="export-dlg" aria-labelledby="export-title">
+  <div class="dlg-head"><h2 id="export-title">Export</h2>
+    <button class="icon-btn" type="button" data-close aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="dlg-body">
+    <div class="field"><label for="exp-text">Your log in Notes format</label><textarea id="exp-text" readonly dir="auto"></textarea></div>
+    <div class="dlg-foot"><button class="btn btn-primary" type="button" id="exp-copy">Copy</button></div>
+  </div>
+</dialog>
+
+<div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+<script>
+/* ================= FIREBASE CONFIG — paste yours here ================= */
+const firebaseConfig = {
+  apiKey: "AIzaSyDFtAd1XnoMFxd8YQ1HB1Q06RwA3aT7VMY",
+  authDomain: "replog-bakr.firebaseapp.com",
+  databaseURL: "https://replog-bakr-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "replog-bakr",
+  storageBucket: "replog-bakr.firebasestorage.app",
+  messagingSenderId: "254913683995",
+  appId: "1:254913683995:web:228a607cde1531ada88ebe"
+};
+const APP_KEY = 'replog';
+const CONFIGURED = !firebaseConfig.apiKey.startsWith('YOUR_');
+const LOCAL_KEY = 'replog-local-data';
+
+let auth = null, db = null;
+if (CONFIGURED) {
+  firebase.initializeApp(firebaseConfig);
+  auth = firebase.auth();
+  db = firebase.database();
+}
+
+/* ================= STATE ================= */
+let appData = { sessions: {} };   // sessions: { 'YYYY-MM-DD': { exercises: [{id,name,sets}] } }
+let currentUid = null;
+let localMode = false;
+let selDate = todayStr();
+let weekAnchor = selDate;
+let editing = null;               // {date, id} or null
+let stepVal = 8, stepUnit = 'reps';
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm = s => String(s||'').trim().replace(/\s+/g,' ').toLowerCase();
+const uid = () => Math.random().toString(36).slice(2,10);
+
+/* ================= DATES (local, never UTC) ================= */
+function pad(n){return String(n).padStart(2,'0')}
+function toStr(d){return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`}
+function todayStr(){return toStr(new Date())}
+function parseD(s){const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)}
+function addDays(s,n){const d=parseD(s);d.setDate(d.getDate()+n);return toStr(d)}
+function fmt(s,opts){return parseD(s).toLocaleDateString('en-GB',opts)}
+const fmtLong = s => fmt(s,{weekday:'short',day:'numeric',month:'short'});
+const fmtShort = s => fmt(s,{day:'numeric',month:'short'});
+function weekStart(s){const d=parseD(s);const back=(d.getDay()+1)%7;d.setDate(d.getDate()-back);return toStr(d)} // Saturday start
+function relDay(s){const diff=Math.round((parseD(todayStr())-parseD(s))/864e5);
+  if(diff===0)return 'Today'; if(diff===1)return 'Yesterday'; if(diff===-1)return 'Tomorrow'; return fmtLong(s)}
+
+/* ================= SET NOTATION ================= */
+const TOKEN = /(\d+)\s*[x×]\s*(\d+)|(\d+)/gi;
+function parseSets(str){
+  str = String(str||'');
+  const sets=[]; let m; TOKEN.lastIndex=0;
+  while((m=TOKEN.exec(str))){ if(m[1]){for(let i=0;i<+m[1];i++)sets.push(+m[2])} else sets.push(+m[3]) }
+  const unit = /\d\s*(s|sec|secs|seconds)\b/i.test(str) ? 'sec' : 'reps';
+  const leftover = str.replace(TOKEN,'').replace(/\b(s|sec|secs|seconds|reps?)\b/gi,'').replace(/[+,\s]/g,'');
+  return { sets, unit, clean: leftover==='' , total: sets.reduce((a,b)=>a+b,0), best: sets.length?Math.max(...sets):0 };
+}
+function compress(sets,unit){
+  const out=[]; let i=0;
+  while(i<sets.length){let j=i;while(j<sets.length&&sets[j]===sets[i])j++;out.push(`${j-i}x${sets[i]}${unit==='sec'?'sec':''}`);i=j}
+  return out.join(' + ');
+}
+
+/* ================= DATA HELPERS ================= */
+function sessionOf(d){return (appData.sessions&&appData.sessions[d]&&appData.sessions[d].exercises)||[]}
+function sortedDates(){return Object.keys(appData.sessions||{}).filter(d=>sessionOf(d).length).sort()}
+function historyOf(name){
+  const n=norm(name), out=[];
+  for(const d of sortedDates()) for(const e of sessionOf(d)) if(norm(e.name)===n) out.push({date:d,id:e.id,name:e.name,text:e.sets,...parseSets(e.sets)});
+  return out;
+}
+function prevOf(name,date){const h=historyOf(name).filter(x=>x.date<date);return h[h.length-1]||null}
+function knownExercises(){
+  const map=new Map();
+  for(const d of sortedDates()) for(const e of sessionOf(d)){const k=norm(e.name); const c=map.get(k)||{count:0}; map.set(k,{name:e.name.trim(),last:d,count:c.count+1})}
+  return [...map.values()].sort((a,b)=>b.last.localeCompare(a.last)||b.count-a.count);
+}
+function setSession(d,list){ if(!appData.sessions)appData.sessions={}; if(list.length)appData.sessions[d]={exercises:list}; else delete appData.sessions[d]; }
+function commit(){ render(); scheduleSave(); }
+
+/* ================= FAMILIES & LIBRARY ================= */
+const FAMS=[{k:'push',label:'Push',c:'#D2380F'},{k:'pull',label:'Pull',c:'#5B3FD6'},{k:'legs',label:'Legs',c:'#0B7A6F'},{k:'core',label:'Core',c:'#A86F00'},{k:'other',label:'Other',c:'#6B5F55'}];
+const FAM=Object.fromEntries(FAMS.map(f=>[f.k,f]));
+const LIBRARY={
+  push:['Push ups','Weighted push ups','Diamond push ups','Archer push ups','Archer push ups on rings','Pike push ups','Handstand push ups','Dips','Ring dips','Ring push ups','Pseudo planche push ups','Ring Planche push ups','Single arm push up'],
+  pull:['Pull ups','Weighted pull ups','Chin ups','Weighted chin ups','Archer pull ups','Single arm pulls','Ring rows','Weighted Ring rows','Muscle ups','Front lever raises','Ring curls','Face pulls'],
+  legs:['Squats','Pistol squats','Shrimp squats','Sissy squat','Bulgarian split squat','Weighted Bulgarian split','Lunges','Jump squats','Nordic curls','Reverse Nordic curls','Calf raises','Glute bridge','Step ups'],
+  core:['Leg raises','Hanging leg raises','Toes to bar','Hollow body hold','L-sit','Plank','Side plank','Star plank','Dragon flag','Ab wheel rollout','Crunches']
+};
+const LIBMAP=new Map(Object.entries(LIBRARY).flatMap(([f,l])=>l.map(n=>[norm(n),f])));
+const famKey=name=>norm(name).replace(/[.#$\[\]\/]/g,'_');
+function guessFam(name){
+  const n=norm(name);
+  if(/raise|plank|crunch|hollow|l-sit|sit ?up|\babs?\b|dragon|v-up|toes to bar|knees to|rollout|flutter/.test(n)&&!/calf/.test(n))return 'core';
+  if(/nordic|squat|split|lunge|sissy|pistol|kneel/.test(n))return 'legs';
+  if(/pull|chin|row|curl|muscle|lever|\blat/.test(n))return 'pull';
+  if(/push|dip|planche|press|handstand|pike|archer/.test(n))return 'push';
+  if(/calf|deadlift|step|bridge|glute|hamstring|quad|toe|jump|leg/.test(n))return 'legs';
+  return 'other';
+}
+function famOf(name){ return (appData.families&&appData.families[famKey(name)]) || LIBMAP.get(norm(name)) || guessFam(name) }
+function lastFamDate(f,exclude){ const ds=sortedDates().filter(d=>d!==exclude&&sessionOf(d).some(e=>famOf(e.name)===f)); return ds[ds.length-1]||null }
+function famChips(active,withAll){ return (withAll?[{k:'all',label:'All'}]:[]).concat(FAMS.filter(f=>withAll?f.k!=='other':true)).map(f=>
+  `<button type="button" class="chip" data-fam="${f.k}" aria-pressed="${f.k===active}">${f.c?`<span class="cdot" style="--fc:${f.c}" aria-hidden="true"></span>`:''}${f.label}</button>`).join('') }
+
+/* ================= AUTH ================= */
+function loginMsg(msg){const el=$('login-msg'); el.textContent=msg; el.classList.toggle('hidden',!msg)}
+async function signInWithGoogle(){
+  const provider=new firebase.auth.GoogleAuthProvider();
+  try{ await auth.signInWithPopup(provider) }
+  catch(err){
+    if(err.code==='auth/popup-blocked'||err.code==='auth/popup-closed-by-user'){ await auth.signInWithRedirect(provider) }
+    else loginMsg(err.message);
+  }
+}
+async function signInWithEmail(email,password){
+  try{ await auth.signInWithEmailAndPassword(email,password) } catch(err){ loginMsg(err.message) }
+}
+async function signUpWithEmail(email,password){
+  try{ await auth.createUserWithEmailAndPassword(email,password) } catch(err){ loginMsg(err.message) }
+}
+function signOut(){
+  if(localMode){ localMode=false; showLoginScreen(); return }
+  auth.signOut();
+}
+
+function showApp(label){ $('login').classList.add('hidden'); $('app').classList.remove('hidden'); $('who').textContent=label; }
+function showLoginScreen(){
+  currentUid=null; appData={sessions:{}};
+  $('app').classList.add('hidden'); $('login').classList.remove('hidden');
+  $('cfg-warn').classList.toggle('hidden',CONFIGURED);
+  $('cloud-login').classList.toggle('hidden',!CONFIGURED);
+  $('local-btn').classList.toggle('hidden',CONFIGURED);
+}
+
+if (CONFIGURED){
+  auth.getRedirectResult().catch(err=>loginMsg(err.message));
+  auth.onAuthStateChanged(user=>{
+    if(user){ currentUid=user.uid; showApp('Signed in as '+(user.email||user.displayName||'you')); loadFromCloud(user.uid); }
+    else showLoginScreen();
+  });
+} else {
+  showLoginScreen();
+}
+
+/* ================= SYNC ================= */
+function showSyncStatus(state,msg=''){
+  const el=$('sync-status'); if(!el)return;
+  const states={loading:'🔄 Loading…',synced:'✅ Synced',saving:'💾 Saving…',error:`⚠️ ${msg}`,offline:'📵 Offline',local:'📱 This device only'};
+  el.textContent=states[state]||state; el.className=`sync-status sync-${state}`;
+}
+async function loadFromCloud(uid){
+  showSyncStatus('loading');
+  const timeoutId=setTimeout(()=>showSyncStatus('offline'),8000);
+  try{
+    const snap=await db.ref(`${APP_KEY}/users/${uid}/data`).get();
+    clearTimeout(timeoutId);
+    appData=snap.exists()?snap.val():{sessions:{}};
+    if(!appData.sessions)appData.sessions={};
+    render(); showSyncStatus('synced');
+  }catch(err){ clearTimeout(timeoutId); showSyncStatus('error',err.message) }
+}
+let saveTimer=null;
+function scheduleSave(){
+  if(localMode){ try{localStorage.setItem(LOCAL_KEY,JSON.stringify(appData))}catch(err){showSyncStatus('error',err.message)} return }
+  showSyncStatus('saving');
+  clearTimeout(saveTimer); saveTimer=setTimeout(()=>saveToCloud(currentUid),800);
+}
+async function saveToCloud(uid){
+  if(!uid)return;
+  try{ await db.ref(`${APP_KEY}/users/${uid}/data`).set(appData); showSyncStatus('synced') }
+  catch(err){ showSyncStatus('error',err.message) }
+}
+function startLocal(){
+  localMode=true;
+  try{ appData=JSON.parse(localStorage.getItem(LOCAL_KEY))||{sessions:{}} }catch{ appData={sessions:{}} }
+  if(!appData.sessions)appData.sessions={};
+  showApp('Local mode — data stays on this device. Add your Firebase config to sync.');
+  showSyncStatus('local'); render();
+}
+
+/* ================= RENDER ================= */
+function render(){ renderLog(); if(!$('view-history').classList.contains('hidden'))renderHistory(); if(!$('view-progress').classList.contains('hidden'))renderProgress(); }
+
+function renderWeek(){
+  const start=weekStart(weekAnchor), today=todayStr(), trained=new Set(sortedDates());
+  let html='';
+  for(let i=0;i<7;i++){
+    const d=addDays(start,i), dd=parseD(d);
+    const cls=['day',trained.has(d)?'trained':'',d===today?'today':''].join(' ');
+    const lab=`${fmt(d,{weekday:'long',day:'numeric',month:'long'})}${trained.has(d)?', trained':''}${d===today?', today':''}`;
+    html+=`<button type="button" class="${cls}" data-date="${d}" aria-pressed="${d===selDate}" aria-label="${lab}"><span class="dw" aria-hidden="true">${dd.toLocaleDateString('en-GB',{weekday:'short'}).slice(0,2)}</span><span class="dn" aria-hidden="true">${dd.getDate()}</span><span class="dot" aria-hidden="true"></span></button>`;
+  }
+  $('week-days').innerHTML=html;
+  $('log-title').textContent=relDay(selDate)==='Today'?`Today · ${fmtShort(selDate)}`:relDay(selDate);
+  $('date-input').value=selDate;
+}
+
+function trendBadge(cur,prev){
+  if(!prev) return `<span class="badge same">New</span>`;
+  if(!cur.sets.length||!prev.sets.length) return '';
+  const u=cur.unit==='sec'?'s':' reps', d=cur.total-prev.total;
+  if(d>0) return `<span class="badge up">▲ +${d}${u}</span>`;
+  if(d<0) return `<span class="badge down">▼ ${d}${u}</span>`;
+  return `<span class="badge same">= same</span>`;
+}
+
+function renderLog(){
+  renderWeek();
+  const list=sessionOf(selDate);
+  const totalSets=list.reduce((a,e)=>a+parseSets(e.sets).sets.length,0);
+  const weekDates=sortedDates().filter(d=>d>=addDays(todayStr(),-6)&&d<=todayStr()).length;
+  $('summary').innerHTML = list.length
+    ? `<span class="pill">${list.length} exercise${list.length>1?'s':''} · ${totalSets} sets</span><span class="pill alt">${weekDates} session${weekDates===1?'':'s'} in last 7 days</span>`
+    : `<span class="pill alt">${weekDates} session${weekDates===1?'':'s'} in last 7 days</span>`;
+
+  const today=todayStr();
+  $('fam-strip').innerHTML = FAMS.filter(f=>f.k!=='other').map(f=>{
+    const last=lastFamDate(f.k), src=lastFamDate(f.k,selDate);
+    const ago=last?Math.round((parseD(today)-parseD(last))/864e5):null;
+    const stale=ago===null||ago>=7;
+    const big=ago===null?'—':ago<=0?'Today':`${ago}d <small style="font-size:.75rem;font-weight:700">ago</small>`;
+    const lab=`${f.label}: ${ago===null?'never logged':'last trained '+(ago<=0?'today':ago+' day'+(ago===1?'':'s')+' ago')}.${src?` Copy ${f.label.toLowerCase()} exercises from ${fmtLong(src)} to this day.`:''}`;
+    return `<button type="button" class="fam${stale?' stale':''}" style="--fc:${f.c}" data-famrep="${f.k}" ${src?'':'disabled'} aria-label="${lab}">
+      <span class="fn" aria-hidden="true">${f.label}</span><span class="fd" aria-hidden="true">${stale&&ago!==null?'⚠ ':''}${big}</span><span class="fr" aria-hidden="true">${src?'Repeat ›':'Nothing yet'}</span></button>`;
+  }).join('');
+
+  $('cards').innerHTML = list.map((e,i)=>{
+    const fam=FAM[famOf(e.name)];
+    const cur=parseSets(e.sets), prev=prevOf(e.name,selDate);
+    const hist=historyOf(e.name).filter(x=>x.date!==selDate);
+    const isPR = prev && cur.total>0 && hist.every(x=>cur.total>x.total);
+    const u=cur.unit==='sec'?'sec':'reps';
+    return `<article class="card" style="--accent:${fam.c}" aria-label="${esc(e.name)}, ${fam.label}">
+      <div class="card-row"><div><span class="fam-tag" style="--fc:${fam.c}">${fam.label}</span><h3 dir="auto">${esc(e.name)}</h3></div>
+        <div class="card-actions">
+          <button class="icon-btn" type="button" data-edit="${e.id}" aria-label="Edit ${esc(e.name)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4z"/></svg></button>
+          <button class="icon-btn" type="button" data-del="${e.id}" aria-label="Delete ${esc(e.name)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg></button>
+        </div></div>
+      <div class="sets" dir="auto">${esc(e.sets||'—')}</div>
+      <div class="meta">
+        ${cur.sets.length?`<span>${cur.total} ${u} total</span>`:''}
+        ${trendBadge(cur,prev)}
+        ${isPR?'<span class="badge pr">🏆 Best ever</span>':''}
+        ${prev?`<span>Last: <strong>${esc(prev.text)}</strong> · ${fmtShort(prev.date)}</span>`:''}
+      </div></article>`;
+  }).join('');
+
+  if(!list.length){
+    const has=sortedDates().length;
+    $('cards').innerHTML = `<div class="empty"><div class="big" aria-hidden="true">💪</div>
+      <h2>${has?'Nothing logged '+(selDate===todayStr()?'yet today':'on this day'):'Welcome to RepLog'}</h2>
+      <p>${has?'Add an exercise, or repeat a recent session below and just tweak the numbers.':'Paste your existing Notes log to bring your history in, or start fresh.'}</p>
+      ${has?'':'<button class="btn btn-primary" type="button" id="empty-import">Import from Notes</button>'}</div>`;
+    const b=$('empty-import'); if(b) b.onclick=openImport;
+  }
+
+  // repeat a past session
+  const past=sortedDates().filter(d=>d!==selDate).reverse().slice(0,4);
+  $('repeat-wrap').innerHTML = past.length ? `<h3 class="section-title">Repeat a session</h3><div class="repeat-list">${past.map(d=>{
+      const ex=sessionOf(d); return `<button type="button" class="repeat" data-repeat="${d}"><div><strong>${fmtLong(d)}</strong><span dir="auto">${esc(ex.map(e=>e.name).join(' · '))}</span></div><span class="go">Copy ›</span></button>`}).join('')}</div>` : '';
+}
+
+$('cards').addEventListener('click',ev=>{
+  const ed=ev.target.closest('[data-edit]'), del=ev.target.closest('[data-del]');
+  if(ed) openExercise(ed.dataset.edit);
+  if(del){
+    const list=sessionOf(selDate), idx=list.findIndex(e=>e.id===del.dataset.del); if(idx<0)return;
+    const [removed]=list.splice(idx,1); setSession(selDate,[...list]); commit();
+    toast(`Deleted ${removed.name}`,'Undo',()=>{const l=sessionOf(selDate);l.splice(idx,0,removed);setSession(selDate,[...l]);commit()});
+  }
+});
+$('repeat-wrap').addEventListener('click',ev=>{
+  const b=ev.target.closest('[data-repeat]'); if(!b)return;
+  const src=sessionOf(b.dataset.repeat), cur=sessionOf(selDate);
+  const have=new Set(cur.map(e=>norm(e.name)));
+  const add=src.filter(e=>!have.has(norm(e.name))).map(e=>({id:uid(),name:e.name,sets:e.sets}));
+  setSession(selDate,[...cur,...add]); commit();
+  toast(add.length?`Copied ${add.length} exercise${add.length>1?'s':''} — edit what changed`:'Already in this session');
+});
+$('fam-strip').addEventListener('click',ev=>{
+  const b=ev.target.closest('[data-famrep]'); if(!b)return;
+  const f=b.dataset.famrep, src=lastFamDate(f,selDate); if(!src)return;
+  const cur=sessionOf(selDate), have=new Set(cur.map(e=>norm(e.name)));
+  const add=sessionOf(src).filter(e=>famOf(e.name)===f&&!have.has(norm(e.name))).map(e=>({id:uid(),name:e.name,sets:e.sets}));
+  setSession(selDate,[...cur,...add]); commit();
+  toast(add.length?`Copied ${add.length} ${FAM[f].label.toLowerCase()} exercise${add.length>1?'s':''} from ${fmtShort(src)} — edit what changed`:'Already in this session');
+});
+$('week-days').addEventListener('click',ev=>{const b=ev.target.closest('[data-date]'); if(b){selDate=b.dataset.date; renderLog()}});
+$('wk-prev').onclick=()=>{weekAnchor=addDays(weekStart(weekAnchor),-7);renderWeek()};
+$('wk-next').onclick=()=>{weekAnchor=addDays(weekStart(weekAnchor),7);renderWeek()};
+$('today-btn').onclick=()=>{selDate=weekAnchor=todayStr();renderLog()};
+$('date-input').onchange=e=>{if(e.target.value){selDate=weekAnchor=e.target.value;renderLog()}};
+
+/* ================= EXERCISE DIALOG ================= */
+function openExercise(id){
+  editing=id?{date:selDate,id}:null;
+  const e=id?sessionOf(selDate).find(x=>x.id===id):null;
+  $('ex-dlg-title').textContent=e?'Edit exercise':'Add exercise';
+  $('ex-name').value=e?e.name:''; $('ex-sets').value=e?e.sets:''; $('ex-err').classList.add('hidden');
+  const known=knownExercises(), knownSet=new Set(known.map(k=>norm(k.name)));
+  $('ex-names').innerHTML=known.map(k=>k.name).concat([...LIBMAP.keys()].filter(n=>!knownSet.has(n)).map(n=>Object.values(LIBRARY).flat().find(x=>norm(x)===n)))
+    .map(n=>`<option value="${esc(n)}">`).join('');
+  chipFam='all'; famManual=false; famPick=e?famOf(e.name):'other';
+  $('fam-filter').classList.toggle('hidden',!!e); $('name-chips').classList.toggle('hidden',!!e); $('lib-hint').classList.toggle('hidden',!!e);
+  renderFamPick();
+  const p=parseSets($('ex-sets').value);
+  stepUnit=p.unit; stepVal=p.sets.length?p.sets[p.sets.length-1]:8;
+  syncBuilder(); onNameChange();
+  $('ex-dlg').showModal();
+  (e?$('ex-sets'):$('ex-name')).focus();
+}
+let chipFam='all', famPick='other', famManual=false;
+function renderNameChips(){
+  if(editing)return;
+  const q=norm($('ex-name').value), inSession=new Set(sessionOf(selDate).map(x=>norm(x.name)));
+  const known=knownExercises().filter(k=>!inSession.has(norm(k.name))), knownSet=new Set(knownExercises().map(k=>norm(k.name)));
+  const lib=Object.entries(LIBRARY).flatMap(([f,l])=>l.map(n=>({name:n,fam:f}))).filter(x=>!knownSet.has(norm(x.name))&&!inSession.has(norm(x.name)));
+  let mine, extra;
+  if(q){ mine=known.filter(k=>norm(k.name).includes(q)); extra=lib.filter(x=>norm(x.name).includes(q)); }
+  else if(chipFam==='all'){ mine=known.slice(0,8); extra=[]; }
+  else { mine=known.filter(k=>famOf(k.name)===chipFam); extra=lib.filter(x=>x.fam===chipFam); }
+  if(q && mine.length+extra.length===1 && norm((mine[0]||extra[0]).name)===q){ mine=[];extra=[]; }
+  $('fam-filter').innerHTML=famChips(chipFam,true);
+  $('name-chips').innerHTML=mine.slice(0,12).map(k=>`<button type="button" class="chip" dir="auto" data-name="${esc(k.name)}">${esc(k.name)}</button>`).join('')
+    + extra.slice(0,12).map(x=>`<button type="button" class="chip lib" dir="auto" data-name="${esc(x.name)}" aria-label="${esc(x.name)}, from library">+ ${esc(x.name)}</button>`).join('');
+  $('lib-hint').textContent = extra.length ? 'Dashed = from the library (you haven’t logged it yet).' : (!q&&chipFam==='all'?'Your recent exercises. Pick a family to see the library.':'');
+}
+function renderFamPick(){ $('fam-pick').innerHTML=famChips(famPick,false) }
+$('fam-filter').addEventListener('click',ev=>{const b=ev.target.closest('[data-fam]'); if(b){chipFam=b.dataset.fam; renderNameChips()}});
+$('fam-pick').addEventListener('click',ev=>{const b=ev.target.closest('[data-fam]'); if(b){famPick=b.dataset.fam; famManual=true; renderFamPick()}});
+function onNameChange(){
+  const name=$('ex-name').value, prev=name.trim()?prevOf(name,selDate):null;
+  renderNameChips();
+  if(!famManual&&name.trim()){ famPick=famOf(name); renderFamPick(); }
+  $('last-box').innerHTML = prev ? `<div class="last-box"><span>Last time (${fmtShort(prev.date)}): <strong>${esc(prev.text)}</strong></span><button type="button" class="btn btn-primary" id="use-last" style="min-height:40px;padding:6px 14px">Same again</button></div>` : '';
+  if(prev && !$('ex-sets').value.trim()){ stepUnit=prev.unit; if(prev.sets.length)stepVal=prev.sets[0]; syncBuilder(); }
+  const b=$('use-last'); if(b) b.onclick=()=>{ $('ex-sets').value=prev.text; stepUnit=prev.unit; syncBuilder(); $('ex-save').focus() };
+}
+function syncBuilder(){
+  $('st-val').textContent=stepVal;
+  document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.unit===stepUnit));
+  const p=parseSets($('ex-sets').value);
+  $('set-chips').innerHTML = p.clean ? p.sets.map((r,i)=>`<span class="set-chip">Set ${i+1}: ${r}${p.unit==='sec'?'s':''}<button type="button" data-rm="${i}" aria-label="Remove set ${i+1}">✕</button></span>`).join('') : '';
+}
+$('ex-name').addEventListener('input',onNameChange);
+$('ex-sets').addEventListener('input',()=>{const p=parseSets($('ex-sets').value); if(p.sets.length)stepUnit=p.unit; syncBuilder()});
+$('name-chips').addEventListener('click',ev=>{const c=ev.target.closest('[data-name]'); if(c){$('ex-name').value=c.dataset.name; onNameChange(); $('add-set').focus()}});
+$('st-minus').onclick=()=>{stepVal=Math.max(1,stepVal-1);syncBuilder()};
+$('st-plus').onclick=()=>{stepVal++;syncBuilder()};
+document.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{
+  stepUnit=b.dataset.unit; const p=parseSets($('ex-sets').value);
+  if(p.clean&&p.sets.length) $('ex-sets').value=compress(p.sets,stepUnit);
+  syncBuilder();
+});
+$('add-set').onclick=()=>{
+  const v=$('ex-sets').value.trim(), p=parseSets(v);
+  $('ex-sets').value = (!v||p.clean) ? compress([...p.sets,stepVal],stepUnit) : `${v} + 1x${stepVal}${stepUnit==='sec'?'sec':''}`;
+  syncBuilder();
+};
+$('set-chips').addEventListener('click',ev=>{const b=ev.target.closest('[data-rm]'); if(!b)return;
+  const p=parseSets($('ex-sets').value); p.sets.splice(+b.dataset.rm,1); $('ex-sets').value=compress(p.sets,p.unit); syncBuilder(); $('add-set').focus()});
+$('ex-form').addEventListener('submit',ev=>{
+  if(ev.submitter&&ev.submitter.value!=='save')return;
+  const name=$('ex-name').value.trim().replace(/\s+/g,' '), sets=$('ex-sets').value.trim();
+  if(!name){ev.preventDefault();showErr('Give the exercise a name.');$('ex-name').focus();return}
+  if(!sets){ev.preventDefault();showErr('Add at least one set.');$('add-set').focus();return}
+  const list=[...sessionOf(selDate)];
+  if(editing){const e=list.find(x=>x.id===editing.id); if(e){e.name=name;e.sets=sets}}
+  else list.push({id:uid(),name,sets});
+  appData.families=appData.families||{}; appData.families[famKey(name)]=famPick;
+  setSession(selDate,list); commit();
+  toast(editing?'Updated':`Logged ${name}`);
+});
+function showErr(m){const e=$('ex-err');e.textContent='⚠️ '+m;e.classList.remove('hidden')}
+$('add-btn').onclick=()=>openExercise(null);
+
+/* ================= HISTORY ================= */
+let histFam='all';
+function renderHistory(){
+  const q=norm($('hist-search').value);
+  $('hist-fam').innerHTML=famChips(histFam,true);
+  const dates=sortedDates().reverse();
+  const html=dates.map(d=>{
+    let ex=sessionOf(d); if(q) ex=ex.filter(e=>norm(e.name).includes(q)); if(histFam!=='all') ex=ex.filter(e=>famOf(e.name)===histFam); if(!ex.length)return '';
+    const fams=[...new Set(sessionOf(d).map(e=>famOf(e.name)))];
+    return `<article class="hist"><div class="hist-head"><div><h3>${fmt(d,{weekday:'long',day:'numeric',month:'short',year:'numeric'})}</h3><div style="display:flex;gap:10px;flex-wrap:wrap">${fams.map(f=>`<span class="fam-tag" style="--fc:${FAM[f].c}">${FAM[f].label}</span>`).join('')}</div></div>
+      <button type="button" class="btn btn-soft" data-open="${d}" style="min-height:40px;padding:6px 14px" aria-label="Open ${fmtLong(d)} in log">Open</button></div>
+      <ul>${ex.map(e=>`<li><span class="n" dir="auto">${hl(e.name,q)}</span><span class="s" dir="auto">${esc(e.sets)}</span></li>`).join('')}</ul></article>`;
+  }).join('');
+  $('hist-list').innerHTML = html || `<div class="empty"><p>${dates.length?'No sessions match that filter.':'No sessions yet.'}</p></div>`;
+}
+function hl(name,q){ if(!q)return esc(name); const i=norm(name).indexOf(q); if(i<0)return esc(name);
+  return esc(name.slice(0,i))+'<mark>'+esc(name.slice(i,i+q.length))+'</mark>'+esc(name.slice(i+q.length)) }
+$('hist-search').addEventListener('input',renderHistory);
+$('hist-fam').addEventListener('click',ev=>{const b=ev.target.closest('[data-fam]'); if(b){histFam=b.dataset.fam; renderHistory()}});
+$('hist-list').addEventListener('click',ev=>{const b=ev.target.closest('[data-open]'); if(b){selDate=weekAnchor=b.dataset.open; showView('log')}});
+
+/* ================= PROGRESS ================= */
+function renderProgress(){
+  const known=knownExercises(), sel=$('ex-select'), prevVal=sel.value;
+  sel.innerHTML=FAMS.map(f=>{const ks=known.filter(k=>famOf(k.name)===f.k); return ks.length?`<optgroup label="${f.label}">${ks.map(k=>`<option value="${esc(k.name)}">${esc(k.name)} (${k.count})</option>`).join('')}</optgroup>`:''}).join('');
+  if(known.some(k=>k.name===prevVal)) sel.value=prevVal;
+  if(!known.length){ $('prog-body').innerHTML='<div class="empty"><p>Log a few sessions and your progress shows up here.</p></div>'; return }
+  const h=historyOf(sel.value).filter(x=>x.sets.length);
+  if(!h.length){ $('prog-body').innerHTML='<div class="empty"><p>No numeric sets logged for this exercise yet.</p></div>'; return }
+  const u=h[h.length-1].unit==='sec'?'sec':'reps';
+  const bestTot=Math.max(...h.map(x=>x.total)), bestSet=Math.max(...h.map(x=>x.best));
+  const first=h[0], last=h[h.length-1], change=last.total-first.total;
+  $('prog-body').innerHTML=`
+    <div class="tiles">
+      <div class="tile"><div class="k">Sessions</div><div class="v">${h.length}</div></div>
+      <div class="tile"><div class="k">Best set</div><div class="v">${bestSet} <small>${u}</small></div></div>
+      <div class="tile"><div class="k">Best session</div><div class="v">${bestTot} <small>${u}</small></div></div>
+      <div class="tile"><div class="k">Since first</div><div class="v">${change>0?'+':''}${change} <small>${u}</small></div></div>
+    </div>
+    <div class="chart-card"><h3>Total ${u} per session</h3><p class="sub">${esc(sel.value)} · ${fmtShort(first.date)} – ${fmtShort(last.date)}</p>
+      <div id="chart"></div><div class="tooltip hidden" id="tip"></div></div>
+    <table class="data"><caption class="sr-only">All sessions for ${esc(sel.value)}</caption>
+      <thead><tr><th scope="col">Date</th><th scope="col">Sets</th><th scope="col">Total</th></tr></thead>
+      <tbody>${h.slice().reverse().map(x=>`<tr><td>${fmtLong(x.date)}</td><td dir="auto">${esc(x.text)}</td><td class="num">${x.total}${x.total===bestTot?' 🏆':''}</td></tr>`).join('')}</tbody></table>`;
+  drawChart(h,u);
+}
+function drawChart(h,u){
+  const box=$('chart'), W=Math.max(280,box.clientWidth||600), H=220, m={t:16,r:16,b:28,l:36};
+  const ys=h.map(x=>x.total), yMax=Math.max(...ys), yMin=Math.min(...ys);
+  const lo=Math.max(0,Math.floor((yMin-(yMax-yMin)*.3||yMin*.8)) ), hi=Math.ceil(yMax+(yMax-lo)*.15)||1;
+  const t0=parseD(h[0].date).getTime(), t1=parseD(h[h.length-1].date).getTime(), span=Math.max(1,t1-t0);
+  const X=d=>h.length===1?(m.l+W-m.r)/2:m.l+(parseD(d).getTime()-t0)/span*(W-m.l-m.r);
+  const Y=v=>m.t+(1-(v-lo)/(hi-lo||1))*(H-m.t-m.b);
+  const ticks=[...new Set([lo,Math.round((lo+hi)/2),hi])];
+  const pts=h.map(x=>[X(x.date),Y(x.total)]);
+  const path=pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' ');
+  const area=path+` L${pts[pts.length-1][0].toFixed(1)} ${H-m.b} L${pts[0][0].toFixed(1)} ${H-m.b} Z`;
+  const xl=h.length>1?[h[0],h[h.length-1]]:[h[0]];
+  box.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Line chart of total ${u} per session, from ${ys[0]} to ${ys[ys.length-1]}. Full data in the table below.">
+    <defs><linearGradient id="gA" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#5B3FD6" stop-opacity=".18"/><stop offset="1" stop-color="#5B3FD6" stop-opacity="0"/></linearGradient></defs>
+    ${ticks.map(t=>`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(t)}" y2="${Y(t)}" stroke="#EFE6D4"/><text x="${m.l-8}" y="${Y(t)+4}" text-anchor="end" font-size="11" fill="#6B5F55">${t}</text>`).join('')}
+    ${xl.map((x,i)=>`<text x="${X(x.date)}" y="${H-8}" text-anchor="${h.length>1?(i?'end':'start'):'middle'}" font-size="11" fill="#6B5F55">${fmtShort(x.date)}</text>`).join('')}
+    ${h.length>1?`<path d="${area}" fill="url(#gA)"/><path d="${path}" fill="none" stroke="#5B3FD6" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`:''}
+    <line id="xh" y1="${m.t}" y2="${H-m.b}" stroke="#6B5F55" stroke-dasharray="3 3" visibility="hidden"/>
+    ${pts.map((p,i)=>`<circle cx="${p[0]}" cy="${p[1]}" r="${i===pts.length-1?5.5:4}" fill="${i===pts.length-1?'#5B3FD6':'#fff'}" stroke="#5B3FD6" stroke-width="2"/>`).join('')}
+    <rect id="hit" x="${m.l}" y="0" width="${W-m.l-m.r}" height="${H}" fill="transparent"/>
+  </svg>`;
+  const svg=box.querySelector('svg'), tip=$('tip'), xh=svg.querySelector('#xh');
+  const move=ev=>{
+    const r=svg.getBoundingClientRect(), sx=(ev.clientX-r.left)*W/r.width;
+    let bi=0; pts.forEach((p,i)=>{if(Math.abs(p[0]-sx)<Math.abs(pts[bi][0]-sx))bi=i});
+    const p=pts[bi], x=h[bi];
+    xh.setAttribute('x1',p[0]); xh.setAttribute('x2',p[0]); xh.setAttribute('visibility','visible');
+    tip.innerHTML=`<b>${x.total} ${u}</b>${esc(x.text)} · ${fmtShort(x.date)}`;
+    tip.style.left=(box.offsetLeft+p[0]*r.width/W)+'px'; tip.style.top=(box.offsetTop+p[1]*r.height/H)+'px';
+    tip.classList.remove('hidden');
+  };
+  svg.addEventListener('pointermove',move); svg.addEventListener('pointerdown',move);
+  svg.addEventListener('pointerleave',()=>{tip.classList.add('hidden');xh.setAttribute('visibility','hidden')});
+}
+$('ex-select').addEventListener('change',renderProgress);
+window.addEventListener('resize',()=>{if(!$('view-progress').classList.contains('hidden')&&$('chart'))renderProgress()});
+
+/* ================= VIEWS ================= */
+function showView(v){
+  ['log','history','progress'].forEach(n=>$('view-'+n).classList.toggle('hidden',n!==v));
+  document.querySelectorAll('.tab').forEach(t=>{if(t.dataset.view===v)t.setAttribute('aria-current','page');else t.removeAttribute('aria-current')});
+  render(); window.scrollTo(0,0);
+}
+document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>showView(t.dataset.view));
+
+/* ================= IMPORT / EXPORT ================= */
+const DATE_LINE=/^\s*(\d{1,2})\s*[\/.\-]\s*(\d{1,2})(?:\s*[\/.\-]\s*(\d{2,4}))?\s*$/;
+const SETS_AT=/\d+\s*[x×]\s*\d+/i;
+function parseNotes(text,firstDate){
+  const lines=text.split(/\r?\n/).map(l=>l.trim());
+  // resolve years: explicit years propagate to neighbours
+  const raw=lines.map(l=>{const m=l.match(DATE_LINE);return m?{d:+m[1],m:+m[2],y:m[3]?(+m[3]<100?2000+ +m[3]:+m[3]):null}:null});
+  const withY=raw.map((r,i)=>i).filter(i=>raw[i]&&raw[i].y);
+  raw.forEach((r,i)=>{ if(r&&!r.y){ let best=null; withY.forEach(j=>{if(best===null||Math.abs(j-i)<Math.abs(best-i))best=j}); r.y=best!==null?raw[best].y:new Date().getFullYear() } });
+  const sessions={}; let date=firstDate||null, pending=null, undated=0;
+  const push=(name,sets)=>{ if(!date){undated++;return} (sessions[date]=sessions[date]||[]).push({name:name.trim().replace(/\s+/g,' '),sets:sets.trim().replace(/\s+/g,' ')}) };
+  lines.forEach((l,i)=>{
+    if(!l)return;
+    if(raw[i]){ if(pending){push(pending,'');pending=null} date=`${raw[i].y}-${pad(raw[i].m)}-${pad(raw[i].d)}`; return }
+    const startsWithSets=/^\d/.test(l);
+    const mid=l.search(SETS_AT);
+    if(pending && (startsWithSets||mid>=0)){ push(pending,l); pending=null; return }
+    if(startsWithSets){ return } // stray numbers with no exercise
+    if(mid>0){ if(pending)push(pending,''); push(l.slice(0,mid),l.slice(mid)); return }
+    if(pending) push(pending,'');
+    pending=l;
+  });
+  if(pending) push(pending,'');
+  return {sessions,undated};
+}
+function firstDateGuess(text){
+  const m=text.split(/\r?\n/).map(l=>l.trim().match(DATE_LINE)).find(Boolean); if(!m)return todayStr();
+  const y=m[3]?(+m[3]<100?2000+ +m[3]:+m[3]):new Date().getFullYear();
+  return addDays(`${y}-${pad(+m[2])}-${pad(+m[1])}`,-1);
+}
+function openImport(){ closeAll(); $('imp-text').value=''; $('imp-first').value=todayStr(); previewImport(); $('import-dlg').showModal(); $('imp-text').focus() }
+let impFirstTouched=false;
+function previewImport(){
+  const t=$('imp-text').value;
+  if(!impFirstTouched && t.trim()) $('imp-first').value=firstDateGuess(t);
+  const {sessions}=parseNotes(t,$('imp-first').value);
+  const dates=Object.keys(sessions).sort(); const n=dates.reduce((a,d)=>a+sessions[d].length,0);
+  $('imp-preview').innerHTML = n ? `<div><strong>${n} exercises across ${dates.length} sessions</strong></div>`+dates.map(d=>`<div><strong>${fmtLong(d)} ${parseD(d).getFullYear()}</strong> — <span dir="auto">${sessions[d].map(e=>esc(e.name)+' <b>'+esc(e.sets||'?')+'</b>').join(' · ')}</span></div>`).join('') : '<div class="hint">Paste text to see what will be imported.</div>';
+  $('imp-go').disabled=!n;
+}
+$('imp-text').addEventListener('input',previewImport);
+$('imp-first').addEventListener('input',()=>{impFirstTouched=true;previewImport()});
+$('imp-go').onclick=()=>{
+  const {sessions}=parseNotes($('imp-text').value,$('imp-first').value); let added=0;
+  for(const d of Object.keys(sessions)){
+    const cur=[...sessionOf(d)], seen=new Set(cur.map(e=>norm(e.name)+'|'+norm(e.sets)));
+    sessions[d].forEach(e=>{const k=norm(e.name)+'|'+norm(e.sets); if(!seen.has(k)){cur.push({id:uid(),...e});seen.add(k);added++}});
+    setSession(d,cur);
+  }
+  $('import-dlg').close(); impFirstTouched=false; commit(); toast(`Imported ${added} exercise${added===1?'':'s'}`);
+};
+function exportText(){
+  return sortedDates().map(d=>{const x=parseD(d);
+    return `${x.getDate()}/${x.getMonth()+1}/${x.getFullYear()}\n`+sessionOf(d).map(e=>`${e.name}\n${e.sets}`).join('\n\n')}).join('\n\n\n');
+}
+$('open-import').onclick=openImport;
+$('open-export').onclick=()=>{closeAll(); $('exp-text').value=exportText(); $('export-dlg').showModal()};
+$('exp-copy').onclick=async()=>{ try{await navigator.clipboard.writeText($('exp-text').value);toast('Copied — paste it into Notes')}catch(err){$('exp-text').select();toast('Select all and copy: '+err.message)} };
+
+/* ================= MENU / MISC ================= */
+function closeAll(){document.querySelectorAll('dialog[open]').forEach(d=>d.close())}
+$('menu-btn').onclick=()=>$('menu-dlg').showModal();
+$('signout-btn').onclick=()=>{closeAll();signOut()};
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
+document.querySelectorAll('dialog').forEach(d=>d.addEventListener('click',e=>{if(e.target===d)d.close()}));
+
+let toastTimer=null;
+function toast(msg,actionLabel,action){
+  const t=$('toast'); t.innerHTML=esc(msg)+(actionLabel?` <button type="button" class="btn btn-soft" style="min-height:36px;padding:4px 12px;margin-inline-start:8px">${esc(actionLabel)}</button>`:'');
+  t.classList.remove('hidden'); if(actionLabel) t.querySelector('button').onclick=()=>{action();t.classList.add('hidden')};
+  clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.classList.add('hidden'),actionLabel?6000:2600);
+}
+
+$('google-btn').onclick=signInWithGoogle;
+$('email-form').addEventListener('submit',e=>{e.preventDefault();loginMsg('');signInWithEmail($('email').value.trim(),$('password').value)});
+$('signup-btn').onclick=()=>{loginMsg('');signUpWithEmail($('email').value.trim(),$('password').value)};
+$('local-btn').onclick=startLocal;
+</script>
+</body>
+</html>
