@@ -115,9 +115,24 @@ header.top{display:flex;align-items:center;justify-content:space-between;gap:8px
 /* bottom nav */
 nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:1px solid var(--line);display:flex;justify-content:center;padding:6px 8px calc(6px + env(safe-area-inset-bottom));z-index:10}
 nav.tabs .inner{display:flex;max-width:640px;width:100%;justify-content:space-around}
-.tab{border:0;background:transparent;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:.78rem;font-weight:700;color:var(--ink-2);min-width:76px;min-height:52px;padding:6px 10px;border-radius:12px;cursor:pointer}
+.tab{border:0;background:transparent;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:.78rem;font-weight:700;color:var(--ink-2);min-width:70px;min-height:52px;padding:6px 10px;border-radius:12px;cursor:pointer}
 .tab svg{width:24px;height:24px}
 .tab[aria-current="page"]{color:var(--accent)}
+
+/* plan */
+.day.planned .dot{box-shadow:0 0 0 2px var(--accent)}
+.day[aria-pressed="true"].planned .dot{box-shadow:0 0 0 2px var(--surface)}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;margin:12px 0}
+.panel-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.panel-head h3{font-size:1.02rem}
+.plan-list{list-style:none;margin:8px 0 0;padding:0}
+.plan-list li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.plan-list .info{min-width:0}
+.plan-list strong{display:block;overflow-wrap:anywhere}
+.plan-list .sv{font-weight:800;font-variant-numeric:tabular-nums}
+.plan-list .why{display:block;font-size:.82rem;color:var(--ink-2)}
+.plan-list .acts{display:flex;gap:6px;flex-shrink:0}
+.btn-sm{min-height:44px;padding:6px 14px}
 
 /* history */
 .search{width:100%;min-height:48px;border:1px solid var(--line);border-radius:12px;padding:10px 14px;background:var(--surface);margin:10px 0 4px}
@@ -274,9 +289,20 @@ details.type summary{cursor:pointer;font-size:.88rem;font-weight:700;color:var(-
         </div>
       </div>
       <div class="summary" id="summary"></div>
+      <div id="day-plan"></div>
       <div class="cards" id="cards"></div>
       <div id="repeat-wrap"></div>
       <div class="add-bar"><button class="btn btn-primary" id="add-btn" type="button"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add exercise</button></div>
+    </section>
+
+    <!-- PLAN -->
+    <section id="view-plan" class="hidden" aria-labelledby="plan-title">
+      <h2 id="plan-title" style="font-size:1.6rem;margin-top:10px">Plan next session</h2>
+      <div class="chips" id="plan-days" role="group" aria-label="Day to plan"></div>
+      <div class="date-pick"><label for="plan-date">Or pick a date</label><input type="date" id="plan-date" style="min-height:44px"></div>
+      <div id="plan-body"></div>
+      <div id="suggest-body"></div>
+      <div class="add-bar"><button class="btn btn-primary" id="plan-add" type="button"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add to plan</button></div>
     </section>
 
     <!-- HISTORY -->
@@ -299,6 +325,7 @@ details.type summary{cursor:pointer;font-size:.88rem;font-weight:700;color:var(-
 
 <nav class="tabs" aria-label="Sections"><div class="inner">
   <button class="tab" data-view="log" aria-current="page" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Log</button>
+  <button class="tab" data-view="plan" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4M9 15l2 2 4-4"/></svg>Plan</button>
   <button class="tab" data-view="history" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>History</button>
   <button class="tab" data-view="progress" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19h16M6 15l4-5 3 3 5-7"/></svg>Progress</button>
 </div></nav>
@@ -415,6 +442,8 @@ let localMode = false;
 let selDate = todayStr();
 let weekAnchor = selDate;
 let editing = null;               // {date, id} or null
+let dlgDate = selDate, dlgPlan = false; // day the exercise dialog writes to, and whether to its plan or its log
+let planDate = addDays(selDate,1), planFocus = 'auto';
 let stepVal = 8, stepUnit = 'reps', stepCount = 1, stepBest = {}, typed = '';
 const PRESETS = {reps:[5,6,8,10,12,15,20], sec:[15,20,30,45,60,90,120]};
 const STEPS = {reps:[1,5], sec:[5,15]};
@@ -472,35 +501,39 @@ function knownExercises(){
    Flags a sudden volume jump vs the last session, per exercise and per muscle family.
    >10% over = caution, >30% over = high risk (spike sizes linked to injury in load-monitoring studies). */
 const OVER_WARN=0.10, OVER_HIGH=0.30;
-function famTotal(date,fam,unit,skipId){
-  let t=0; for(const e of sessionOf(date)){ if(e.id===skipId||famOf(e.name)!==fam)continue; const p=parseSets(e.sets); if(p.unit===unit)t+=p.total } return t;
+function famTotal(list,fam,unit,skipId){
+  let t=0; for(const e of list){ if(e.id===skipId||famOf(e.name)!==fam)continue; const p=parseSets(e.sets); if(p.unit===unit)t+=p.total } return t;
 }
 function prevFamTotal(date,fam,unit){
   const ds=sortedDates().filter(d=>d<date).reverse();
-  for(const d of ds){ const t=famTotal(d,fam,unit,null); if(t>0)return {date:d,total:t} } return null;
+  for(const d of ds){ const t=famTotal(sessionOf(d),fam,unit,null); if(t>0)return {date:d,total:t} } return null;
 }
-function overloadChecks(date,name,setsText,fam,skipId){
+function overloadChecks(date,name,setsText,fam,skipId,list=sessionOf(date)){
   const cur=parseSets(setsText), out=[]; if(!cur.total||!name.trim())return out;
   const u=cur.unit==='sec'?'s':' reps';
   const prev=prevOf(name,date);
   if(prev&&prev.unit===cur.unit&&prev.total>0){ const r=cur.total/prev.total-1;
     if(r>OVER_WARN) out.push({lvl:r>OVER_HIGH?2:1,msg:`${name.trim()}: ${cur.total}${u} is +${Math.round(r*100)}% over last session (${prev.total}${u}, ${fmtShort(prev.date)})`}); }
   const pf=prevFamTotal(date,fam,cur.unit);
-  if(pf){ const tot=famTotal(date,fam,cur.unit,skipId)+cur.total, r=tot/pf.total-1;
-    if(r>OVER_WARN) out.push({lvl:r>OVER_HIGH?2:1,msg:`${FAM[fam].label} muscles: ${tot}${u} today is +${Math.round(r*100)}% over last ${FAM[fam].label.toLowerCase()} session (${pf.total}${u}, ${fmtShort(pf.date)})`}); }
+  if(pf){ const tot=famTotal(list,fam,cur.unit,skipId)+cur.total, r=tot/pf.total-1;
+    if(r>OVER_WARN) out.push({lvl:r>OVER_HIGH?2:1,msg:`${FAM[fam].label} muscles: ${tot}${u} this session is +${Math.round(r*100)}% over last ${FAM[fam].label.toLowerCase()} session (${pf.total}${u}, ${fmtShort(pf.date)})`}); }
   return out;
 }
 function renderOverload(){
   const el=$('overload'), id=editing?editing.id:null;
-  const w=overloadChecks(selDate,$('ex-name').value,$('ex-sets').value,famPick,id);
+  const w=overloadChecks(dlgDate,$('ex-name').value,$('ex-sets').value,famPick,id,dlgList());
   el.classList.toggle('hidden',!w.length); if(!w.length){el.innerHTML='';return}
   const hi=w.some(x=>x.lvl===2);
   el.innerHTML=`<div>⚠️ ${hi?'HIGH INJURY RISK: big volume jump':'Volume jump: over 10% above last session'}</div>`+w.map(x=>`<div>${esc(x.msg)}</div>`).join('')+
-    `<small>Sudden spikes in load are linked to injury. Consider fewer sets today and build up gradually.</small>`;
+    `<small>Sudden spikes in load are linked to injury. Consider fewer sets and build up gradually.</small>`;
 }
 
 function setSession(d,list){ if(!appData.sessions)appData.sessions={}; if(list.length)appData.sessions[d]={exercises:list}; else delete appData.sessions[d]; }
 function commit(){ render(); scheduleSave(); }
+// plans live apart from sessions, so planned work never counts as history until it is logged
+function planOf(d){return (appData.plans&&appData.plans[d]&&appData.plans[d].exercises)||[]}
+function setPlan(d,list){ if(!appData.plans)appData.plans={}; if(list.length)appData.plans[d]={exercises:list}; else delete appData.plans[d]; }
+function dlgList(){return dlgPlan?planOf(dlgDate):sessionOf(dlgDate)}
 
 /* ================= FAMILIES & LIBRARY ================= */
 const FAMS=[{k:'push',label:'Push'},{k:'pull',label:'Pull'},{k:'legs',label:'Legs'},{k:'core',label:'Core'},{k:'other',label:'Other'}];
@@ -603,15 +636,16 @@ function startLocal(){
 }
 
 /* ================= RENDER ================= */
-function render(){ renderLog(); if(!$('view-history').classList.contains('hidden'))renderHistory(); if(!$('view-progress').classList.contains('hidden'))renderProgress(); }
+function render(){ renderLog(); if(!$('view-plan').classList.contains('hidden'))renderPlan(); if(!$('view-history').classList.contains('hidden'))renderHistory(); if(!$('view-progress').classList.contains('hidden'))renderProgress(); }
 
 function renderWeek(){
   const start=weekStart(weekAnchor), today=todayStr(), trained=new Set(sortedDates());
   let html='';
   for(let i=0;i<7;i++){
     const d=addDays(start,i), dd=parseD(d);
-    const cls=['day',trained.has(d)?'trained':'',d===today?'today':''].join(' ');
-    const lab=`${fmt(d,{weekday:'long',day:'numeric',month:'long'})}${trained.has(d)?', trained':''}${d===today?', today':''}`;
+    const planned=!trained.has(d)&&d>=today&&planOf(d).length>0;
+    const cls=['day',trained.has(d)?'trained':'',planned?'planned':'',d===today?'today':''].join(' ');
+    const lab=`${fmt(d,{weekday:'long',day:'numeric',month:'long'})}${trained.has(d)?', trained':''}${planned?', planned':''}${d===today?', today':''}`;
     html+=`<button type="button" class="${cls}" data-date="${d}" aria-pressed="${d===selDate}" aria-label="${lab}"><span class="dw" aria-hidden="true">${dd.toLocaleDateString('en-GB',{weekday:'short'}).slice(0,2)}</span><span class="dn" aria-hidden="true">${dd.getDate()}</span><span class="dot" aria-hidden="true"></span></button>`;
   }
   $('week-days').innerHTML=html;
@@ -629,7 +663,7 @@ function trendBadge(cur,prev){
 }
 
 function renderLog(){
-  renderWeek();
+  renderWeek(); renderDayPlan();
   const list=sessionOf(selDate);
   const totalSets=list.reduce((a,e)=>a+parseSets(e.sets).sets.length,0);
   const weekDates=sortedDates().filter(d=>d>=addDays(todayStr(),-6)&&d<=todayStr()).length;
@@ -660,7 +694,7 @@ function renderLog(){
       </div></article>`;
   }).join('');
 
-  if(!list.length){
+  if(!list.length&&!planOf(selDate).length){
     const has=sortedDates().length;
     $('cards').innerHTML = `<div class="empty"><div class="big" aria-hidden="true">💪</div>
       <h2>${has?'Nothing logged '+(selDate===todayStr()?'yet today':'on this day'):'Welcome to RepLog'}</h2>
@@ -699,27 +733,28 @@ $('today-btn').onclick=()=>{selDate=weekAnchor=todayStr();renderLog()};
 $('date-input').onchange=e=>{if(e.target.value){selDate=weekAnchor=e.target.value;renderLog()}};
 
 /* ================= EXERCISE DIALOG ================= */
-function openExercise(id){
-  editing=id?{date:selDate,id}:null;
-  const e=id?sessionOf(selDate).find(x=>x.id===id):null;
-  $('ex-dlg-title').textContent=e?'Edit exercise':'Add exercise';
-  $('ex-name').value=e?e.name:''; $('ex-sets').value=e?e.sets:''; $('ex-err').classList.add('hidden');
+function openExercise(id,{date=selDate,plan=false,prefill=null}={}){
+  dlgDate=date; dlgPlan=plan;
+  editing=id?{date,id}:null;
+  const e=id?dlgList().find(x=>x.id===id):null, src=e||prefill;
+  $('ex-dlg-title').textContent=plan?(e?'Edit planned exercise':'Add to plan'):prefill?'Log planned exercise':e?'Edit exercise':'Add exercise';
+  $('ex-name').value=src?src.name:''; $('ex-sets').value=src?src.sets:''; $('ex-err').classList.add('hidden');
   const known=knownExercises(), knownSet=new Set(known.map(k=>norm(k.name)));
   $('ex-names').innerHTML=known.map(k=>k.name).concat([...LIBMAP.keys()].filter(n=>!knownSet.has(n)).map(n=>Object.values(LIBRARY).flat().find(x=>norm(x)===n)))
     .map(n=>`<option value="${esc(n)}">`).join('');
-  chipFam='all'; famManual=false; famPick=e?famOf(e.name):'other';
+  chipFam='all'; famManual=false; famPick=src?famOf(src.name):'other';
   $('fam-filter').classList.toggle('hidden',!!e); $('name-chips').classList.toggle('hidden',!!e); $('lib-hint').classList.toggle('hidden',!!e);
   renderFamPick();
   const p=parseSets($('ex-sets').value);
   stepUnit=p.unit; stepBest={}; stepCount=1; stepVal=p.sets.length?p.sets[p.sets.length-1]:DEFAULT_VAL[stepUnit];
   syncBuilder(); onNameChange();
   $('ex-dlg').showModal();
-  (e?$('ex-sets'):$('ex-name')).focus();
+  (src?$('ex-sets'):$('ex-name')).focus();
 }
 let chipFam='all', famPick='other', famManual=false;
 function renderNameChips(){
   if(editing)return;
-  const q=norm($('ex-name').value), inSession=new Set(sessionOf(selDate).map(x=>norm(x.name)));
+  const q=norm($('ex-name').value), inSession=new Set(dlgList().map(x=>norm(x.name)));
   const known=knownExercises().filter(k=>!inSession.has(norm(k.name))), knownSet=new Set(knownExercises().map(k=>norm(k.name)));
   const lib=Object.entries(LIBRARY).flatMap(([f,l])=>l.map(n=>({name:n,fam:f}))).filter(x=>!knownSet.has(norm(x.name))&&!inSession.has(norm(x.name)));
   let mine, extra;
@@ -736,12 +771,12 @@ function renderFamPick(){ $('fam-pick').innerHTML=famChips(famPick,false) }
 $('fam-filter').addEventListener('click',ev=>{const b=ev.target.closest('[data-fam]'); if(b){chipFam=b.dataset.fam; renderNameChips()}});
 $('fam-pick').addEventListener('click',ev=>{const b=ev.target.closest('[data-fam]'); if(b){famPick=b.dataset.fam; famManual=true; renderFamPick(); renderOverload()}});
 function onNameChange(){
-  const name=$('ex-name').value, prev=name.trim()?prevOf(name,selDate):null;
+  const name=$('ex-name').value, prev=name.trim()?prevOf(name,dlgDate):null;
   renderNameChips();
   if(!famManual&&name.trim()){ famPick=famOf(name); renderFamPick(); }
   $('last-box').innerHTML = prev ? `<div class="last-box"><span>Last time (${fmtShort(prev.date)}): <strong>${esc(prev.text)}</strong></span><button type="button" class="btn btn-primary" id="use-last" style="min-height:40px;padding:6px 14px">Same again</button></div>` : '';
   // aim at the best set from last time this exercise was done in each unit
-  stepBest={}; const hist=name.trim()?historyOf(name).filter(x=>x.date<selDate&&x.sets.length):[];
+  stepBest={}; const hist=name.trim()?historyOf(name).filter(x=>x.date<dlgDate&&x.sets.length):[];
   for(const h of hist) stepBest[h.unit]=h.best;
   if(prev && !$('ex-sets').value.trim()){ stepUnit=prev.unit; stepVal=stepBest[stepUnit]||DEFAULT_VAL[stepUnit]; stepCount=Math.min(5,prev.sets.length)||1; }
   syncBuilder();
@@ -796,15 +831,158 @@ $('ex-form').addEventListener('submit',ev=>{
   const name=$('ex-name').value.trim().replace(/\s+/g,' '), sets=$('ex-sets').value.trim();
   if(!name){ev.preventDefault();showErr('Give the exercise a name.');$('ex-name').focus();return}
   if(!sets){ev.preventDefault();showErr('Add at least one set.');$('add-set').focus();return}
-  const list=[...sessionOf(selDate)];
+  const list=[...dlgList()];
   if(editing){const e=list.find(x=>x.id===editing.id); if(e){e.name=name;e.sets=sets}}
   else list.push({id:uid(),name,sets});
   appData.families=appData.families||{}; appData.families[famKey(name)]=famPick;
-  setSession(selDate,list); commit();
-  toast(editing?'Updated':`Logged ${name}`);
+  (dlgPlan?setPlan:setSession)(dlgDate,list); commit();
+  toast(editing?'Updated':dlgPlan?`Planned ${name}`:`Logged ${name}`);
 });
 function showErr(m){const e=$('ex-err');e.textContent='⚠️ '+m;e.classList.remove('hidden')}
 $('add-btn').onclick=()=>openExercise(null);
+
+/* ================= AUTO SUGGEST =================
+   Works only from the user's own log:
+   1. Muscle families: the ones most due, i.e. days since last trained vs the usual gap between sessions.
+   2. Exercises: from those families, favouring ones done often and not done lately; as many as a usual session.
+   3. Targets: last result plus one small step, kept inside the overload safeguard's 10% limit. */
+const LOOKBACK=56, LAYOFF=14, SEC_STEP=5;
+const daysBetween=(a,b)=>Math.round((parseD(b)-parseD(a))/864e5);
+function median(a){const s=[...a].sort((x,y)=>x-y);return s.length?s[Math.floor((s.length-1)/2)]:0}
+function rhythm(dates,date,fallback){
+  const gaps=dates.slice(1).map((d,i)=>daysBetween(dates[i],d)), gap=gaps.length>1?median(gaps):fallback;
+  const last=dates[dates.length-1], since=daysBetween(last,date);
+  return {last,since,gap,known:gaps.length>1,due:since/gap,count:dates.length};
+}
+function nextTarget(prev,older,date){
+  const same={sets:prev.text};
+  if(!prev.sets.length||!prev.clean) return {...same,why:'same as last time'};
+  if(daysBetween(prev.date,date)>LAYOFF) return {...same,why:`repeat it, ${daysBetween(prev.date,date)} days off`};
+  if(older&&older.unit===prev.unit&&prev.total<older.total) return {...same,why:`repeat it, it dipped from ${older.total}`};
+  const step=prev.unit==='sec'?SEC_STEP:1;
+  if((prev.total+step)/prev.total-1>OVER_WARN) return {...same,why:'repeat it, one step up would be over 10%'};
+  const sets=[...prev.sets]; sets[sets.lastIndexOf(Math.min(...sets))]+=step;
+  return {sets:compress(sets,prev.unit),why:prev.unit==='sec'?`+${step} s`:'+1 rep'};
+}
+function suggestFor(date,focus){
+  const logged=sortedDates().filter(d=>d<date); if(!logged.length)return null;
+  // open plans from today onward count as training for recovery, so back-to-back plans don't repeat each other
+  const pending=Object.keys(appData.plans||{}).filter(d=>d>=todayStr()&&d<date&&planOf(d).length&&!sessionOf(d).length);
+  const all=[...logged,...pending].sort(), listOf=d=>sessionOf(d).length?sessionOf(d):planOf(d);
+  let recent=all.filter(d=>daysBetween(d,date)<=LOOKBACK);
+  if(!recent.some(d=>sessionOf(d).length)||(focus!=='auto'&&!recent.some(d=>sessionOf(d).some(e=>famOf(e.name)===focus)))) recent=all;
+  const famDates={}, ex=new Map();
+  for(const d of recent) for(const e of listOf(d)){
+    const f=famOf(e.name), k=norm(e.name), fd=famDates[f]=famDates[f]||[];
+    if(fd[fd.length-1]!==d)fd.push(d);
+    const x=ex.get(k)||{name:e.name.trim(),fam:f,dates:[]}; if(x.dates[x.dates.length-1]!==d)x.dates.push(d); ex.set(k,x);
+  }
+  const fams=Object.entries(famDates).map(([k,ds])=>({k,...rhythm(ds,date,3)})).sort((a,b)=>b.due-a.due||b.count-a.count);
+  const usual=logged.slice(-8), size=median(usual.map(d=>new Set(sessionOf(d).map(e=>norm(e.name))).size));
+  let pick;
+  if(focus==='auto'){
+    pick=fams.slice(0,median(usual.map(d=>new Set(sessionOf(d).map(e=>famOf(e.name))).size)));
+    const due=pick.filter(f=>f.due>=1); pick=due.length?due:pick.slice(0,1);
+  } else pick=fams.filter(f=>f.k===focus);
+  const cands=[...ex.values()].filter(x=>pick.some(f=>f.k===x.fam)&&prevOf(x.name,date)).map(x=>{
+    const r=rhythm(x.dates,date,pick.find(f=>f.k===x.fam).gap); return {...x,score:r.count*Math.min(r.due,2)} }).sort((a,b)=>b.score-a.score);
+  const out=[];
+  const tryAdd=c=>{
+    const h=historyOf(c.name).filter(x=>x.date<date), prev=h[h.length-1], t=nextTarget(prev,h[h.length-2],date);
+    for(const o of [t,{sets:prev.text,why:'same as last time'}])
+      if(!overloadChecks(date,c.name,o.sets,c.fam,null,out).length){
+        out.push({name:c.name,fam:c.fam,sets:o.sets,prev,why:o.why,pos:sessionOf(prev.date).findIndex(e=>norm(e.name)===norm(c.name))}); return true }
+    return false;
+  };
+  for(const f of pick) cands.filter(c=>c.fam===f.k).some(tryAdd);
+  for(const c of cands){ if(out.length>=size)break; if(!out.some(o=>norm(o.name)===norm(c.name)))tryAdd(c) }
+  return {fams:pick,items:out.sort((a,b)=>a.pos-b.pos)};
+}
+
+/* ================= PLAN ================= */
+const hasName=(list,name)=>list.some(x=>norm(x.name)===norm(name));
+const EDIT_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/></svg>';
+const DEL_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg>';
+let suggestion=null;
+function renderPlan(){
+  const today=todayStr(); if(planDate<today)planDate=today;
+  $('plan-days').innerHTML=[0,1,2].map(n=>addDays(today,n)).map(d=>`<button type="button" class="chip" style="min-height:44px" data-pd="${d}" aria-pressed="${d===planDate}">${relDay(d)}</button>`).join('');
+  $('plan-date').min=today; $('plan-date').value=planDate;
+  const plan=planOf(planDate), done=sessionOf(planDate), nSets=plan.reduce((a,e)=>a+parseSets(e.sets).sets.length,0);
+  $('plan-body').innerHTML=`<section class="panel" aria-labelledby="pb-h"><div class="panel-head"><h3 id="pb-h">${relDay(planDate)}${relDay(planDate)===fmtLong(planDate)?'':' · '+fmtLong(planDate)}</h3>${plan.length?`<span class="pill alt">${plan.length} exercise${plan.length>1?'s':''} · ${nSets} sets</span>`:''}</div>`+
+    (plan.length?`<ul class="plan-list">${plan.map(e=>{
+      const w=overloadChecks(planDate,e.name,e.sets,famOf(e.name),e.id,plan);
+      return `<li><div class="info"><strong dir="auto">${esc(e.name)}</strong><span class="sv" dir="auto">${esc(e.sets)}</span> ${hasName(done,e.name)?'<span class="badge up">✓ Logged</span>':''}${w.length?`<span class="badge risk">⚠️ ${w.some(x=>x.lvl===2)?'High overload':'Overload'}</span>`:''}</div>
+        <div class="acts"><button class="icon-btn" type="button" data-pedit="${e.id}" aria-label="Edit planned ${esc(e.name)}">${EDIT_SVG}</button><button class="icon-btn" type="button" data-pdel="${e.id}" aria-label="Remove ${esc(e.name)} from plan">${DEL_SVG}</button></div></li>`}).join('')}</ul>`
+    :'<p class="hint">Nothing planned yet. Use the suggestion below or add your own exercises.</p>')+'</section>';
+  renderSuggest();
+}
+function renderSuggest(){
+  const trained=new Set(sortedDates().filter(d=>d<planDate).flatMap(d=>sessionOf(d).map(e=>famOf(e.name))));
+  if(planFocus!=='auto'&&!trained.has(planFocus))planFocus='auto';
+  suggestion=suggestFor(planDate,planFocus);
+  const el=$('suggest-body');
+  if(!suggestion){ el.innerHTML='<section class="panel"><h3>Auto suggest</h3><p class="hint">Log or import a few sessions first. Suggestions come only from your own history.</p></section>'; return }
+  const plan=planOf(planDate), left=suggestion.items.filter(x=>!hasName(plan,x.name));
+  const chips=[{k:'auto',label:'Auto'},...FAMS.filter(f=>trained.has(f.k))];
+  const why=suggestion.fams.map(f=>`${FAM[f.k].label}: ${f.since} day${f.since===1?'':'s'} since last${f.known?`, usually every ${f.gap===1?'day':f.gap+' days'}`:''}`).join(' · ');
+  el.innerHTML=`<section class="panel" aria-labelledby="sg-h"><div class="panel-head"><h3 id="sg-h">Auto suggest</h3>${left.length?`<button type="button" class="btn btn-primary btn-sm" id="sg-all">${left.length>1?`Add all ${left.length}`:'Add it'}</button>`:''}</div>
+    <div class="chips" role="group" aria-label="Focus of the suggestion">${chips.map(c=>`<button type="button" class="chip" style="min-height:44px" data-focus="${c.k}" aria-pressed="${c.k===planFocus}">${c.label}</button>`).join('')}</div>
+    <p class="hint">${why}</p>`+
+    (left.length?`<ul class="plan-list">${left.map(x=>`<li><div class="info"><strong dir="auto">${esc(x.name)}</strong><span class="sv" dir="auto">${esc(x.sets||'—')}</span><span class="why">Last <bdi>${esc(x.prev.text||'—')}</bdi> on ${fmtShort(x.prev.date)}: ${esc(x.why)}</span></div>
+      <button type="button" class="btn btn-soft btn-sm" data-sadd="${suggestion.items.indexOf(x)}" aria-label="Add ${esc(x.name)} to plan">Add</button></li>`).join('')}</ul>`
+    :'<p class="hint">✓ Every suggested exercise is in your plan.</p>')+'</section>';
+}
+function addToPlan(items){
+  const d=planDate, before=planOf(d);
+  setPlan(d,[...before,...items.map(x=>({id:uid(),name:x.name,sets:x.sets}))]); commit();
+  toast(items.length>1?`Planned ${items.length} exercises`:`Planned ${items[0].name}`,'Undo',()=>{setPlan(d,before);commit()});
+}
+$('plan-days').addEventListener('click',ev=>{const b=ev.target.closest('[data-pd]'); if(b){planDate=b.dataset.pd; renderPlan()}});
+$('plan-date').onchange=e=>{ if(e.target.value)planDate=e.target.value; renderPlan() };
+$('plan-add').onclick=()=>openExercise(null,{date:planDate,plan:true});
+$('plan-body').addEventListener('click',ev=>{
+  const ed=ev.target.closest('[data-pedit]'), del=ev.target.closest('[data-pdel]');
+  if(ed) openExercise(ed.dataset.pedit,{date:planDate,plan:true});
+  if(del){ const d=planDate, before=planOf(d), x=before.find(e=>e.id===del.dataset.pdel); if(!x)return;
+    setPlan(d,before.filter(e=>e!==x)); commit(); toast(`Removed ${x.name}`,'Undo',()=>{setPlan(d,before);commit()}); }
+});
+$('suggest-body').addEventListener('click',ev=>{
+  const f=ev.target.closest('[data-focus]'), a=ev.target.closest('[data-sadd]');
+  if(f){ planFocus=f.dataset.focus; renderSuggest(); document.querySelector(`[data-focus="${planFocus}"]`).focus() }
+  else if(a) addToPlan([suggestion.items[+a.dataset.sadd]]);
+  else if(ev.target.closest('#sg-all')) addToPlan(suggestion.items.filter(x=>!hasName(planOf(planDate),x.name)));
+});
+
+/* the plan as a checklist on the Log tab */
+function renderDayPlan(){
+  const plan=planOf(selDate), logged=sessionOf(selDate), el=$('day-plan');
+  if(!plan.length){ el.innerHTML=''; return }
+  const left=plan.filter(e=>!hasName(logged,e.name)), future=selDate>todayStr();
+  el.innerHTML=`<section class="panel" aria-labelledby="dp-h"><div class="panel-head"><h3 id="dp-h">Plan · ${plan.length-left.length} of ${plan.length} logged</h3>${
+    future?'<button type="button" class="btn btn-soft btn-sm" id="dp-open">Edit plan</button>':left.length>1?'<button type="button" class="btn btn-ghost btn-sm" id="dp-all">Log all</button>':''}</div>
+    ${left.length?`<ul class="plan-list">${left.map(e=>`<li><div class="info"><strong dir="auto">${esc(e.name)}</strong><span class="sv" dir="auto">${esc(e.sets)}</span></div>${future?'':
+      `<div class="acts"><button type="button" class="btn btn-ghost btn-sm" data-dadj="${e.id}" aria-label="Adjust ${esc(e.name)}, then log it">Adjust</button><button type="button" class="btn btn-primary btn-sm" data-ddone="${e.id}" aria-label="Log ${esc(e.name)} as planned">Done</button></div>`}</li>`).join('')}</ul>`:'<p class="hint">✓ Plan complete.</p>'}</section>`;
+}
+function logPlanned(items){
+  const d=selDate, added=items.map(e=>({id:uid(),name:e.name,sets:e.sets})), ids=new Set(added.map(e=>e.id));
+  setSession(d,[...sessionOf(d),...added]); commit();
+  toast(added.length>1?`Logged ${added.length} exercises`:`Logged ${added[0].name}`,'Undo',()=>{setSession(d,sessionOf(d).filter(e=>!ids.has(e.id)));commit()});
+}
+$('day-plan').addEventListener('click',ev=>{
+  const done=ev.target.closest('[data-ddone]'), adj=ev.target.closest('[data-dadj]'), find=id=>planOf(selDate).find(e=>e.id===id);
+  if(done) logPlanned([find(done.dataset.ddone)]);
+  else if(adj) openExercise(null,{prefill:find(adj.dataset.dadj)});
+  else if(ev.target.closest('#dp-all')) logPlanned(planOf(selDate).filter(e=>!hasName(sessionOf(selDate),e.name)));
+  else if(ev.target.closest('#dp-open')){ planDate=selDate; showView('plan') }
+});
+// app left open overnight: move the Log tab on to the new day so the morning's plan is what shows
+let lastToday=todayStr();
+document.addEventListener('visibilitychange',()=>{
+  const t=todayStr(); if(document.hidden||t===lastToday)return;
+  if(selDate===lastToday&&!document.querySelector('dialog[open]')) selDate=weekAnchor=t;
+  lastToday=t; render();
+});
 
 /* ================= HISTORY ================= */
 let histFam='all';
@@ -891,7 +1069,7 @@ window.addEventListener('resize',()=>{if(!$('view-progress').classList.contains(
 
 /* ================= VIEWS ================= */
 function showView(v){
-  ['log','history','progress'].forEach(n=>$('view-'+n).classList.toggle('hidden',n!==v));
+  ['log','plan','history','progress'].forEach(n=>$('view-'+n).classList.toggle('hidden',n!==v));
   document.querySelectorAll('.tab').forEach(t=>{if(t.dataset.view===v)t.setAttribute('aria-current','page');else t.removeAttribute('aria-current')});
   render(); window.scrollTo(0,0);
 }
